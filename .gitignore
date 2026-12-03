@@ -1,0 +1,9 @@
+.pio
+.venv
+.vscode
+.idea
+*.bin
+*.elf
+*.map
+__pycache__/
+.DS_Store
