@@ -1,19 +1,12 @@
 #include "game.h"
 
-bool Game::begin() {
-  pinMode(cfg::kSdCsPin, OUTPUT);
-  digitalWrite(cfg::kSdCsPin, HIGH);  // keep the SD card off the shared SPI bus
-  pinMode(TFT_BL, OUTPUT);
-  digitalWrite(TFT_BL, HIGH);
-
+Game::Game(Display& display, Input& input) : r_(display), in_(input) {
   prefs_.begin("lander", false);
   hi_ = prefs_.getUInt("hi", 0);
-
-  if (!r_.begin()) return false;
-  in_.begin(&r_.tft());
   enterTitle();
-  return true;
 }
+
+Game::~Game() { prefs_.end(); }
 
 void Game::saveHigh() { prefs_.putUInt("hi", hi_); }
 
@@ -98,7 +91,13 @@ bool Game::tapped(uint32_t now) const {
 
 void Game::tick(float dt) {
   const uint32_t now = millis();
-  in_.update(now);
+
+  // MENU button (top-right corner) leaves to the arcade menu from any screen.
+  if (in_.menuPressed()) {
+    exit_ = true;
+    return;
+  }
+  updateZones();
 
   switch (state_) {
     case State::Title: updateTitle(now); break;
@@ -107,16 +106,14 @@ void Game::tick(float dt) {
     case State::Landed:
     case State::GameOver: updatePanel(now); break;
   }
+}
 
-  if (cfg::kPrintFps) {
-    ++frames_;
-    if (now - fpsAt_ >= 2000) {
-      Serial.printf("fps %.1f  free heap %u  state %d\n", frames_ * 1000.0f / (now - fpsAt_),
-                    ESP.getFreeHeap(), (int)state_);
-      fpsAt_ = now;
-      frames_ = 0;
-    }
-  }
+// Bottom strip: left | THRUST (wider) | right. Same zones as before the menu existed.
+void Game::updateZones() {
+  const bool inStrip = in_.touching && in_.y >= (cfg::kCtrlTop - cfg::kCtrlHitSlop);
+  zones_.left = inStrip && in_.x < cfg::kLeftBtnR;
+  zones_.right = inStrip && in_.x >= cfg::kRightBtnL;
+  zones_.thrust = inStrip && !zones_.left && !zones_.right;
 }
 
 void Game::updateTitle(uint32_t now) {
@@ -136,9 +133,9 @@ void Game::updatePlaying(float dt, uint32_t now) {
   // (kMinBurnVisualMs). There is no thrust lock: the panel is single-touch,
   // so rotate and burn by alternating taps.
   Controls c;
-  c.left = in_.left;
-  c.right = in_.right;
-  c.thrust = in_.thrust;
+  c.left = zones_.left;
+  c.right = zones_.right;
+  c.thrust = zones_.thrust;
 
   stepFlight(lander_, c, gravity_, dt);
   Touchdown td = checkTouchdown(lander_, terrain_);

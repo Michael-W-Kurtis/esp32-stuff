@@ -7,17 +7,16 @@
 // are noted on each changed line.
 #pragma once
 #include <Arduino.h>
+#include "../board.h"
 
 namespace cfg {
 
 // ---- Hardware (confirmed working by the bring-up sketch) -------------------
-constexpr int kSdCsPin = 12;  // SD shares the TFT SPI bus: keep CS high.
-// Marauder v4 portrait (rotation 0) touch calibration.
-constexpr uint16_t kTouchCal[5] = {275, 3494, 361, 3528, 4};
+// Pins, SD CS and touch calibration now live in ../board.h (shared by all games).
 
 // ---- Screen layout ---------------------------------------------------------
-constexpr int kW = 240;
-constexpr int kH = 320;
+constexpr int kW = board::kW;
+constexpr int kH = board::kH;
 constexpr int kHudH = 48;                       // HUD: y 0..47
 constexpr int kCtrlTop = 270;                   // controls: y 270..319
 constexpr int kCtrlH = kH - kCtrlTop;           // 50
@@ -33,9 +32,8 @@ constexpr int kLeftBtnR = 72;      // left button  : x 0..71
 constexpr int kRightBtnL = 168;    // right button : x 168..239
                                    // thrust (wider): x 72..167
 constexpr int kCtrlHitSlop = 8;    // touches up to this many px above the strip count
-constexpr uint32_t kTouchReleaseMs = 35;  // ride out resistive-panel dropouts
 constexpr uint32_t kMinBurnVisualMs = 100; // keep the flame drawn at least this long after a short tap
-constexpr uint32_t kTapLockoutMs = 700;   // ignore taps this long after a screen change
+constexpr uint32_t kTapLockoutMs = board::kTapLockoutMs;  // ignore taps this long after a screen change
 
 // ---- Physics ---------------------------------------------------------------
 // Level-1 gravity was 14, thrust 44 (net climb 30). Rotation was 110 deg/s.

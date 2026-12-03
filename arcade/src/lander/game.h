@@ -4,15 +4,19 @@
 #include <Preferences.h>
 #include "config.h"
 #include "effects.h"
-#include "input.h"
+#include "../app.h"
+#include "../display.h"
+#include "../input.h"
 #include "physics.h"
 #include "render.h"
 #include "terrain.h"
 
-class Game {
+class Game : public App {
  public:
-  bool begin();                // init display, touch, sprite, NVS
-  void tick(float dt);         // one frame: input, physics, drawing
+  Game(Display& display, Input& input);
+  ~Game() override;            // closes NVS; everything else is plain members
+  void tick(float dt) override;       // one frame: physics, drawing (input already updated)
+  bool wantsExit() const override { return exit_; }
 
  private:
   enum class State { Title, Playing, Crashing, Landed, GameOver };
@@ -33,7 +37,8 @@ class Game {
   void saveHigh();
 
   Renderer r_;
-  Input in_;
+  Input& in_;
+  bool exit_ = false;
   Terrain terrain_;
   Lander lander_;
   Explosion boom_;
@@ -60,7 +65,7 @@ class Game {
   bool promptOn_ = true;
   uint32_t promptAt_ = 0;
 
-  // fps counter
-  uint32_t fpsAt_ = 0;
-  uint32_t frames_ = 0;
+  // Touch-strip zones for this frame (derived from the shared raw touch).
+  struct Zones { bool left = false, right = false, thrust = false; } zones_;
+  void updateZones();
 };

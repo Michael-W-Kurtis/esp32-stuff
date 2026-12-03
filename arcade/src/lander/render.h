@@ -4,6 +4,7 @@
 #pragma once
 #include <Arduino.h>
 #include <TFT_eSPI.h>
+#include "../display.h"
 #include "config.h"
 #include "effects.h"
 #include "physics.h"
@@ -23,23 +24,9 @@ struct HudData {
   }
 };
 
-struct Rect {
-  int16_t x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // inclusive; empty when x1 < x0
-  bool empty() const { return x1 < x0 || y1 < y0; }
-  void add(int x, int y) {
-    if (empty()) { x0 = x1 = x; y0 = y1 = y; return; }
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (y < y0) y0 = y;
-    if (y > y1) y1 = y;
-  }
-  void add(const Rect& r) { if (!r.empty()) { add(r.x0, r.y0); add(r.x1, r.y1); } }
-};
-
 class Renderer {
  public:
-  bool begin();  // false if the sprite could not be allocated
-  TFT_eSPI& tft() { return tft_; }
+  explicit Renderer(Display& d) : disp_(d), spr_(d.spr) {}
 
   // --- Play field (y 48..269), redrawn into the sprite every frame ----------
   void beginWorld();
@@ -58,15 +45,16 @@ class Renderer {
                  const char* l3);
   void drawPrompt(const char* text, int y, bool visible);  // blinking text in the panel
 
-  void pushAll();
-  void pushRect(int x, int y, int w, int h);
+  void pushAll() { disp_.pushAll(); }
+  void pushRect(int x, int y, int w, int h) { disp_.pushRect(x, y, w, h); }
   void resetDirty() { prev_ = Rect(); cur_ = Rect(); }
 
  private:
   void line(int x0, int y0, int x1, int y1, uint16_t c);
+  void drawMenuButton();
   void drawButtonBox(int x, int y, int w, int h, uint16_t color, bool filled);
 
-  TFT_eSPI tft_;
-  TFT_eSprite spr_{&tft_};
+  Display& disp_;
+  TFT_eSprite& spr_;
   Rect cur_, prev_;
 };

@@ -8,20 +8,6 @@ constexpr int kBtnY = cfg::kCtrlTop + 4;
 constexpr int kBtnH = cfg::kCtrlH - 8;
 }  // namespace
 
-bool Renderer::begin() {
-  tft_.init();
-  tft_.setRotation(0);  // portrait, same as the bring-up test
-  uint16_t cal[5];
-  for (int i = 0; i < 5; ++i) cal[i] = cfg::kTouchCal[i];
-  tft_.setTouch(cal);
-  tft_.fillScreen(TFT_BLACK);
-
-  spr_.setColorDepth(8);
-  if (!spr_.createSprite(cfg::kW, cfg::kH)) return false;
-  spr_.fillSprite(TFT_BLACK);
-  return true;
-}
-
 void Renderer::line(int x0, int y0, int x1, int y1, uint16_t c) {
   spr_.drawLine(x0, y0, x1, y1, c);
   cur_.add(x0, y0);
@@ -114,6 +100,8 @@ void Renderer::endWorld() {
 
 // ---------------------------------------------------------------- HUD
 
+void Renderer::drawMenuButton() { ::drawMenuButton(spr_); }
+
 void Renderer::drawHud(const HudData& h) {
   spr_.resetViewport();
   spr_.fillRect(0, 0, cfg::kW, cfg::kHudH, TFT_BLACK);
@@ -122,18 +110,18 @@ void Renderer::drawHud(const HudData& h) {
   spr_.setTextSize(1);
   char buf[24];
 
-  // Row 1: score / level / high score
+  // Row 1: score / high score / level, then the MENU button (top-right).
   spr_.setTextColor(TFT_WHITE);
   spr_.setTextDatum(TL_DATUM);
   snprintf(buf, sizeof(buf), "SCORE %u", (unsigned)h.score);
   spr_.drawString(buf, 4, 1);
-  spr_.setTextDatum(TC_DATUM);
-  snprintf(buf, sizeof(buf), "LV %d", h.level);
-  spr_.drawString(buf, 122, 1);
-  spr_.setTextDatum(TR_DATUM);
   spr_.setTextColor(TFT_YELLOW);
   snprintf(buf, sizeof(buf), "HI %u", (unsigned)h.hi);
-  spr_.drawString(buf, cfg::kW - 4, 1);
+  spr_.drawString(buf, 98, 1);
+  spr_.setTextColor(TFT_WHITE);
+  snprintf(buf, sizeof(buf), "LV %d", h.level);
+  spr_.drawString(buf, 158, 1);
+  drawMenuButton();
 
   // Row 2: fuel number + bar, altitude
   spr_.setTextDatum(TL_DATUM);
@@ -229,6 +217,7 @@ void Renderer::drawTitle(const Terrain& demo, uint32_t hi) {
   snprintf(buf, sizeof(buf), "HIGH SCORE %u", (unsigned)hi);
   spr_.drawString(buf, cfg::kW / 2, 118);
 
+  drawMenuButton();
   Lander l;
   l.x = cfg::kW / 2;
   l.y = 150;
@@ -236,6 +225,7 @@ void Renderer::drawTitle(const Terrain& demo, uint32_t hi) {
   drawLander(l);
   cur_ = Rect();
 
+  spr_.setTextDatum(TC_DATUM);
   spr_.setTextFont(1);
   spr_.setTextColor(TFT_LIGHTGREY);
   spr_.drawString("Hold < > to rotate, hold THRUST to burn.", cfg::kW / 2, 297);
@@ -274,13 +264,4 @@ void Renderer::drawPrompt(const char* text, int y, bool visible) {
     spr_.drawString(text, cfg::kW / 2, y);
   }
   pushRect(20, y, cfg::kW - 40, 18);
-}
-
-// ---------------------------------------------------------------- pushing
-
-void Renderer::pushAll() { spr_.pushSprite(0, 0); }
-
-void Renderer::pushRect(int x, int y, int w, int h) {
-  if (w <= 0 || h <= 0) return;
-  spr_.pushSprite(x, y, x, y, w, h);
 }
