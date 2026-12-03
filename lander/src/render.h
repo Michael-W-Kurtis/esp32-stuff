@@ -50,7 +50,7 @@ class Renderer {
 
   // --- HUD + controls (drawn only when they change) -------------------------
   void drawHud(const HudData& h);
-  void drawControls(bool left, bool right, bool thrust, bool locked);
+  void drawControls(bool left, bool right, bool thrust);
 
   // --- Full-screen pages ----------------------------------------------------
   void drawTitle(const Terrain& demo, uint32_t hi);

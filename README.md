@@ -12,7 +12,7 @@ PlatformIO project for the `esp32dev` board (Arduino framework + [TFT_eSPI](http
 
 Land softly on a flat pad. Gravity pulls you down, thrust pushes along the direction the lander points, and fuel is limited.
 
-- **Safe landing:** both feet on a pad, within **12°** of upright, vertical speed ≤ **3.0**, horizontal speed ≤ **2.0**. Anything else (wrong spot, too fast, tilted) is a crash and ends the run.
+- **Safe landing:** both feet on a pad, within **15°** of upright, vertical speed ≤ **4.0**, horizontal speed ≤ **2.5**. Anything else (wrong spot, too fast, tilted) is a crash and ends the run.
 - **Pads** are marked `x1`, `x2`, `x5`: narrower pads pay more. Points = (100 + fuel/10) × multiplier.
 - **Levels:** each landing starts a new random level with more gravity and narrower pads; from level 3 the easy `x1` pad is gone. Leftover fuel carries over (+600, capped at 1200).
 - **HUD** (top): score, level, high score, fuel (number and bar), altitude, horizontal speed `HS`, vertical speed `VS` (positive = falling), and angle `ANG`. `HS`/`VS`/`ANG` are **green when safe to land and red when too fast or tilted**.
@@ -23,14 +23,14 @@ Land softly on a flat pad. Gravity pulls you down, thrust pushes along the direc
 ```
 +-----------+-------------------+-----------+
 |    <      |      THRUST       |     >     |
-| rotate L  |  (hold, or tap    | rotate R  |
-|           |   to lock on)     |           |
+| rotate L  |  hold to burn,    | rotate R  |
+|           |  tap for a puff   |           |
 +-----------+-------------------+-----------+
 ```
 
-- **◀ / ▶** rotate while held.
-- **THRUST** (the wider middle button) burns while held.
-- **Tap THRUST once** (a quick press under 0.25 s) to **lock the burn on**; tap it again to switch off. While it is locked you can hold ◀/▶ to steer. The lock exists because the touch panel is single-touch: the XPT2046 only reports one finger, so you can't hold rotate and thrust at the same time. (Two fingers read as one point halfway between them.) Set `kEnableThrustLock = false` in `config.h` for pure hold-to-burn.
+- **◀ / ▶** rotate while held. Rotation is quick, so a short tap turns the lander a useful amount.
+- **THRUST** (the wider middle button) burns only while held. A quick tap gives a short burn — useful for killing a little speed — and even a 1–2 frame tap still shows a visible puff (the flame is held on screen for at least 100 ms). The 35 ms release debounce is unchanged, so a resistive-panel dropout mid-hold does not cut the burn.
+- You cannot hold rotate and thrust at the same time: the XPT2046 is single-touch, and two fingers read as one point halfway between them. Alternate a rotate tap and a thrust tap instead.
 - Title / landed / crashed screens: tap anywhere (after a short 0.7 s lockout so a stray tap doesn't skip them).
 
 ### How it is drawn
@@ -77,11 +77,13 @@ All in [`lander/src/config.h`](lander/src/config.h):
 | --- | --- |
 | Easier / harder | `kGravityBase`, `kGravityPerLevel`, `kThrustAccel`, `kFuelStart`, `kFuelBurnRate` |
 | More forgiving landings | `kMaxLandVy`, `kMaxLandVx`, `kMaxLandAngle` |
-| Faster / slower turning | `kRotateRate` |
-| Thrust lock feels twitchy | `kTapLatchMs` (tap length) or `kEnableThrustLock = false` |
+| Faster / slower turning | `kRotateRate` (180 deg/s; was 110) |
+| Short-tap flame length | `kMinBurnVisualMs` |
 | Button zones | `kLeftBtnR`, `kRightBtnL`, `kCtrlHitSlop` |
 | Touch flicker while holding | `kTouchReleaseMs` |
-| Pad size / terrain roughness | `kBaseW` / `kMinW` and `rough` in `terrain.cpp`, `kTerrainMinY` / `kTerrainMaxY` |
+| Pad size / terrain roughness | `kPadBaseW` / `kPadMinW` (and `rough` in `terrain.cpp`), `kTerrainMinY` / `kTerrainMaxY` |
+
+Level 1 was tuned down after the first on-device session (old → new): gravity 14 → 11, thrust 44 → 48, rotate 110 → 180 deg/s, landing limits 12° / VS 3.0 / HS 2.0 → 15° / 4.0 / 2.5, x1/x2 pad widths 60/50 → 72/60. The level ramp (gravity +2 per level, pads shrink, x1 pad gone from level 3) is unchanged.
 
 ## Pin map (Marauder v4 / OG)
 

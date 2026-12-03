@@ -50,8 +50,6 @@ void Game::startLevel() {
   lander_.fuel = fuel;
   fuelMax_ = max(fuel, cfg::kFuelStart);
   boom_.active = false;
-  thrustLock_ = false;
-  thrustWasLockedOnPress_ = false;
 
   state_ = State::Playing;
   stateSince_ = millis();
@@ -64,7 +62,7 @@ void Game::startLevel() {
   r_.drawLander(lander_);
   r_.endWorld();
   refreshHud(millis(), true);
-  r_.drawControls(false, false, false, false);
+  r_.drawControls(false, false, false);
   ctlValid_ = true;
   r_.pushAll();
   r_.resetDirty();
@@ -133,21 +131,14 @@ void Game::updateTitle(uint32_t now) {
 void Game::updatePlaying(float dt, uint32_t now) {
   if (dt > cfg::kMaxDt) dt = cfg::kMaxDt;
 
-  // --- THRUST button: hold = burn; quick tap = toggle a locked burn ---------
-  if (cfg::kEnableThrustLock) {
-    if (in_.thrustDownEdge) {
-      thrustWasLockedOnPress_ = thrustLock_;
-      thrustLock_ = false;  // pressing while locked cancels the lock
-    }
-    if (in_.thrustUpEdge && in_.thrustHeldMs < cfg::kTapLatchMs && !thrustWasLockedOnPress_)
-      thrustLock_ = true;
-  }
-  if (lander_.fuel <= 0) thrustLock_ = false;
-
+  // THRUST burns only while the button is held. A very short tap still
+  // produces a brief burn (the 35 ms release debounce) and a visible puff
+  // (kMinBurnVisualMs). There is no thrust lock: the panel is single-touch,
+  // so rotate and burn by alternating taps.
   Controls c;
   c.left = in_.left;
   c.right = in_.right;
-  c.thrust = in_.thrust || thrustLock_;
+  c.thrust = in_.thrust;
 
   stepFlight(lander_, c, gravity_, dt);
   Touchdown td = checkTouchdown(lander_, terrain_);
@@ -159,14 +150,12 @@ void Game::updatePlaying(float dt, uint32_t now) {
   r_.endWorld();
   refreshHud(now, false);
 
-  if (!ctlValid_ || ctlLeft_ != c.left || ctlRight_ != c.right || ctlThrust_ != in_.thrust ||
-      ctlLock_ != thrustLock_) {
+  if (!ctlValid_ || ctlLeft_ != c.left || ctlRight_ != c.right || ctlThrust_ != c.thrust) {
     ctlLeft_ = c.left;
     ctlRight_ = c.right;
-    ctlThrust_ = in_.thrust;
-    ctlLock_ = thrustLock_;
+    ctlThrust_ = c.thrust;
     ctlValid_ = true;
-    r_.drawControls(ctlLeft_, ctlRight_, ctlThrust_, ctlLock_);
+    r_.drawControls(ctlLeft_, ctlRight_, ctlThrust_);
   }
 
   if (td.contact) {
@@ -184,7 +173,6 @@ void Game::onLanded(const Touchdown& td) {
     newHigh_ = true;
     saveHigh();
   }
-  thrustLock_ = false;
   state_ = State::Landed;
   stateSince_ = millis();
 
@@ -194,7 +182,7 @@ void Game::onLanded(const Touchdown& td) {
   r_.drawLander(lander_);
   r_.endWorld();
   refreshHud(millis(), true);
-  r_.drawControls(false, false, false, false);
+  r_.drawControls(false, false, false);
 
   char l1[24], l2[24], l3[24];
   snprintf(l1, sizeof(l1), "PAD x%u", lastMult_);
@@ -212,7 +200,6 @@ void Game::onCrashed(const Touchdown& td) {
   strncpy(reason_, td.reason, sizeof(reason_) - 1);
   reason_[sizeof(reason_) - 1] = 0;
   boom_.start(lander_);
-  thrustLock_ = false;
   state_ = State::Crashing;
   stateSince_ = millis();
 }

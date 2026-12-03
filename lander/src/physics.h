@@ -10,6 +10,7 @@ struct Lander {
   float angle = 0;           // degrees, 0 = upright, + = clockwise on screen
   float fuel = cfg::kFuelStart;
   bool burning = false;      // true during a frame in which thrust was applied
+  float flameLeft = 0;       // seconds of flame still drawn after a short burn
 };
 
 struct Controls {

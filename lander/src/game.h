@@ -45,9 +45,6 @@ class Game {
   uint32_t score_ = 0, hi_ = 0;
   float gravity_ = cfg::kGravityBase;
   float fuelMax_ = cfg::kFuelStart;
-  bool thrustLock_ = false;
-  bool thrustWasLockedOnPress_ = false;
-
   // Last results shown on the panels
   uint32_t lastPoints_ = 0;
   uint8_t lastMult_ = 1;
@@ -58,7 +55,7 @@ class Game {
   HudData hudShown_;
   bool hudValid_ = false;
   uint32_t hudAt_ = 0;
-  bool ctlLeft_ = false, ctlRight_ = false, ctlThrust_ = false, ctlLock_ = false;
+  bool ctlLeft_ = false, ctlRight_ = false, ctlThrust_ = false;
   bool ctlValid_ = false;
   bool promptOn_ = true;
   uint32_t promptAt_ = 0;

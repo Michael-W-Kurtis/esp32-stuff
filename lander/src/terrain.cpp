@@ -27,8 +27,6 @@ void Terrain::generate(int level) {
   vertCount = 0;
 
   // Pads: x1 / x2 / x5. From level 3 the easy x1 pad disappears.
-  static const int kBaseW[3] = {60, 50, 42};
-  static const int kMinW[3] = {48, 42, 38};  // feet span 26 px, keep some slack
   static const uint8_t kMult[3] = {1, 2, 5};
   const int first = (level >= 3) ? 1 : 0;
   padCount = 3 - first;
@@ -46,7 +44,7 @@ void Terrain::generate(int level) {
 
   for (int z = 0; z < padCount; ++z) {
     int t = order[z];
-    int w = clampi(kBaseW[t] - shrink, kMinW[t], kBaseW[t]);
+    int w = clampi(cfg::kPadBaseW[t] - shrink, cfg::kPadMinW[t], cfg::kPadBaseW[t]);
     int zs = z * zoneW;
     int lo = zs + 4;
     int hi = zs + zoneW - w - 4;

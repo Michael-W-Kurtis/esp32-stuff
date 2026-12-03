@@ -69,7 +69,7 @@ void Renderer::drawLander(const Lander& l) {
     landerPoint(l, kHull[i].x1, kHull[i].y1, bx, by);
     line(lroundf(ax), lroundf(ay), lroundf(bx), lroundf(by), TFT_WHITE);
   }
-  if (l.burning) {  // flickering flame out of the engine bell
+  if (l.burning || l.flameLeft > 0.0f) {  // linger so a short tap still shows a puff
     const float len = 9.0f + random(0, 9);
     float ax, ay, bx, by, tx, ty, mx, my;
     landerPoint(l, -3, 8, ax, ay);
@@ -177,7 +177,7 @@ void Renderer::drawButtonBox(int x, int y, int w, int h, uint16_t color, bool fi
   else spr_.drawRoundRect(x, y, w, h, 6, color);
 }
 
-void Renderer::drawControls(bool left, bool right, bool thrust, bool locked) {
+void Renderer::drawControls(bool left, bool right, bool thrust) {
   spr_.resetViewport();
   spr_.fillRect(0, cfg::kCtrlTop, cfg::kW, cfg::kCtrlH, TFT_BLACK);
   spr_.drawFastHLine(0, cfg::kCtrlTop, cfg::kW, TFT_DARKGREY);
@@ -194,16 +194,15 @@ void Renderer::drawControls(bool left, bool right, bool thrust, bool locked) {
   const uint16_t arrowR = (right ? TFT_BLACK : TFT_CYAN);
   spr_.fillTriangle(rx + rw / 2 + 11, cy, rx + rw / 2 - 9, cy - 12, rx + rw / 2 - 9, cy + 12, arrowR);
 
-  const bool lit = thrust || locked;
+  const bool lit = thrust;
   drawButtonBox(tx, kBtnY, tw, kBtnH, TFT_ORANGE, lit);
   spr_.setTextColor(lit ? TFT_BLACK : TFT_ORANGE);
   spr_.setTextDatum(TC_DATUM);
   spr_.setTextFont(2);
   spr_.setTextSize(1);
-  spr_.drawString("THRUST", tx + tw / 2, kBtnY + 5);
+  spr_.drawString("THRUST", tx + tw / 2, kBtnY + 10);
   spr_.setTextFont(1);
-  if (cfg::kEnableThrustLock)
-    spr_.drawString(locked ? "LOCKED - TAP" : "TAP = LOCK", tx + tw / 2, kBtnY + 27);
+  spr_.drawString("HOLD / TAP", tx + tw / 2, kBtnY + 28);
 
   pushRect(0, cfg::kCtrlTop, cfg::kW, cfg::kCtrlH);
 }
@@ -239,8 +238,8 @@ void Renderer::drawTitle(const Terrain& demo, uint32_t hi) {
 
   spr_.setTextFont(1);
   spr_.setTextColor(TFT_LIGHTGREY);
-  spr_.drawString("Hold < > to rotate, THRUST to burn.", cfg::kW / 2, 297);
-  spr_.drawString("Tap THRUST once to lock the burn on.", cfg::kW / 2, 308);
+  spr_.drawString("Hold < > to rotate, hold THRUST to burn.", cfg::kW / 2, 297);
+  spr_.drawString("A quick tap of THRUST gives a short puff.", cfg::kW / 2, 308);
   pushAll();
   resetDirty();
 }

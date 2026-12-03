@@ -43,6 +43,11 @@ void stepFlight(Lander& l, const Controls& c, float gravity, float dt) {
     ay -= cosf(a) * cfg::kThrustAccel;
     l.fuel -= cfg::kFuelBurnRate * dt;
     if (l.fuel < 0.0f) l.fuel = 0.0f;
+    // A 1-2 frame tap would otherwise flash the flame for one frame.
+    l.flameLeft = cfg::kMinBurnVisualMs * 0.001f;
+  } else if (l.flameLeft > 0.0f) {
+    l.flameLeft -= dt;
+    if (l.flameLeft < 0.0f) l.flameLeft = 0.0f;
   }
 
   l.vx += ax * dt;
@@ -87,6 +92,7 @@ Touchdown checkTouchdown(Lander& l, const Terrain& t) {
     l.vx = l.vy = 0;
     l.y = td.pad->y - kFootY;
     l.burning = false;
+    l.flameLeft = 0;
   }
   return td;
 }
