@@ -2,43 +2,86 @@
 
 Hardware playground for a DIY [ESP32 Marauder](https://github.com/justcallmekoko/ESP32Marauder) (v4 wiring), built around an [AITRIP ESP32-WROOM-32 USB-C DevKit](https://www.amazon.com/dp/B0CR5Y2JVD) and a [2.8" 320×240 ILI9341 SPI TFT with XPT2046 resistive touch and an SD slot](https://www.amazon.com/dp/B0CCHXX1Z9).
 
-The long-term goal is a native **Lunar Lander** game on this board. `lander/` is the first step: a display and touch bring-up sketch, not the game yet. It paints a test pattern and draws a yellow dot wherever the screen is touched, using the official Marauder v4 pin map and portrait touch calibration.
+`lander/` is a native **Lunar Lander** game for that board: vector graphics, touch buttons, portrait orientation, no emulator and no ROMs.
 
-## `lander/` — display + touch test
+## `lander/` — Lunar Lander
 
-PlatformIO project for the `esp32dev` board. TFT_eSPI is configured entirely through `build_flags` in `platformio.ini` (no library `User_Setup.h` edits).
+PlatformIO project for the `esp32dev` board (Arduino framework + [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) 2.5.43, configured entirely through `build_flags` in `platformio.ini`).
+
+### Gameplay
+
+Land softly on a flat pad. Gravity pulls you down, thrust pushes along the direction the lander points, and fuel is limited.
+
+- **Safe landing:** both feet on a pad, within **12°** of upright, vertical speed ≤ **3.0**, horizontal speed ≤ **2.0**. Anything else (wrong spot, too fast, tilted) is a crash and ends the run.
+- **Pads** are marked `x1`, `x2`, `x5`: narrower pads pay more. Points = (100 + fuel/10) × multiplier.
+- **Levels:** each landing starts a new random level with more gravity and narrower pads; from level 3 the easy `x1` pad is gone. Leftover fuel carries over (+600, capped at 1200).
+- **HUD** (top): score, level, high score, fuel (number and bar), altitude, horizontal speed `HS`, vertical speed `VS` (positive = falling), and angle `ANG`. `HS`/`VS`/`ANG` are **green when safe to land and red when too fast or tilted**.
+- The high score is saved in the ESP32's NVS flash (survives power cycles).
+
+### Controls (touch strip along the bottom, 50 px)
+
+```
++-----------+-------------------+-----------+
+|    <      |      THRUST       |     >     |
+| rotate L  |  (hold, or tap    | rotate R  |
+|           |   to lock on)     |           |
++-----------+-------------------+-----------+
+```
+
+- **◀ / ▶** rotate while held.
+- **THRUST** (the wider middle button) burns while held.
+- **Tap THRUST once** (a quick press under 0.25 s) to **lock the burn on**; tap it again to switch off. While it is locked you can hold ◀/▶ to steer. The lock exists because the touch panel is single-touch: the XPT2046 only reports one finger, so you can't hold rotate and thrust at the same time. (Two fingers read as one point halfway between them.) Set `kEnableThrustLock = false` in `config.h` for pure hold-to-burn.
+- Title / landed / crashed screens: tap anywhere (after a short 0.7 s lockout so a stray tap doesn't skip them).
+
+### How it is drawn
+
+The whole screen is composed in one 8-bit (RGB332) 240×320 sprite (about 77 KB of RAM) and only the rectangles that changed are pushed over SPI: the moving lander and flame each frame, the HUD about 12 times a second, and the buttons only when pressed or released. There is no flicker and it should run at roughly 40-60 fps. The serial monitor prints fps and free heap every 2 s.
+
+### Source layout (`lander/src`)
+
+| File | What it does |
+| --- | --- |
+| `config.h` | Pins, screen layout, **all tuning constants** (gravity, thrust, rotation, fuel, landing limits, touch zones, timing) |
+| `terrain.*` | Random jagged terrain, landing pads, starfield |
+| `physics.*` | Lander state, flight step, hull geometry, touchdown / crash rules |
+| `effects.*` | Crash explosion (sparks and the hull outline flying apart) |
+| `input.*` | XPT2046 touch → left / right / thrust zones, tap detection |
+| `render.*` | Sprite drawing, HUD, buttons, title and panels, dirty-rectangle pushes |
+| `game.*` | State machine (title → play → landed / crashed), scoring, NVS high score |
+| `main.cpp` | `setup()` / `loop()` |
+
+The original display + touch test is kept in `lander/examples/bringup/main.cpp` and builds as the `bringup` environment.
 
 ### Build and flash from macOS
 
-1. Back up the current Marauder firmware first (see below). Flashing this sketch will overwrite it.
-2. Install the [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html) CLI if you do not already have it, for example:
+1. Back up the current Marauder firmware first (see below). Flashing this overwrites it.
+2. Install PlatformIO Core and the CP210x USB driver if you haven't (`brew install platformio`; the board's CP2102 shows up as `/dev/cu.usbserial-0001` or `/dev/cu.SLAB_USBtoUART`).
+3. Build, upload and watch the serial log:
 
    ```bash
-   pip3 install -U platformio
-   ```
-
-3. Plug in the board's USB-C port (CP2102). If no serial device appears, install Silicon Labs' CP210x USB-to-UART driver, then unplug and replug.
-4. List ports, then build, upload, and watch the serial log:
-
-   ```bash
-   pio device list
-
    cd lander
-   pio run
-   pio run -t upload
-   pio device monitor
+   pio run                                   # build (default env: lander)
+   pio run -t upload --upload-port /dev/cu.usbserial-0001
+   pio device monitor --port /dev/cu.usbserial-0001 --baud 115200
    ```
 
-   If PlatformIO does not auto-detect the port, pass it explicitly. On macOS it is often `/dev/cu.SLAB_USBtoUART` or `/dev/cu.usbserial-*`:
+   `pio run -t upload` alone usually auto-detects the port. Hold the BOOT button if the chip does not enter download mode.
 
-   ```bash
-   pio run -t upload --upload-port /dev/cu.SLAB_USBtoUART
-   pio device monitor --port /dev/cu.SLAB_USBtoUART --baud 115200
-   ```
+4. To flash the display/touch test instead: `pio run -e bringup -t upload`.
 
-   Hold the BOOT button if the chip does not enter download mode.
+### Things to check / tune
 
-A successful upload should show color bars, a pin summary, and the prompt to touch the screen. Touch coordinates are also printed on the serial monitor at 115200 baud.
+All in [`lander/src/config.h`](lander/src/config.h):
+
+| Want | Change |
+| --- | --- |
+| Easier / harder | `kGravityBase`, `kGravityPerLevel`, `kThrustAccel`, `kFuelStart`, `kFuelBurnRate` |
+| More forgiving landings | `kMaxLandVy`, `kMaxLandVx`, `kMaxLandAngle` |
+| Faster / slower turning | `kRotateRate` |
+| Thrust lock feels twitchy | `kTapLatchMs` (tap length) or `kEnableThrustLock = false` |
+| Button zones | `kLeftBtnR`, `kRightBtnL`, `kCtrlHitSlop` |
+| Touch flicker while holding | `kTouchReleaseMs` |
+| Pad size / terrain roughness | `kBaseW` / `kMinW` and `rough` in `terrain.cpp`, `kTerrainMinY` / `kTerrainMaxY` |
 
 ## Pin map (Marauder v4 / OG)
 
@@ -57,24 +100,24 @@ Taken from [ESP32Marauder v1.9.1](https://github.com/justcallmekoko/ESP32Maraude
 | Touch IRQ | not connected | — |
 | SD CS | 12 | D12 |
 
-Other settings used by the sketch:
+Other settings used by the game:
 
 - Display: ILI9341, 240×320, rotation 0 (portrait)
 - SPI write 27 MHz (actually 26.67 MHz), SPI read 20 MHz, touch SPI 2.5 MHz
 - Portrait touch calibration (`TFT_SHIELD`): `{ 275, 3494, 361, 3528, 4 }`
 - Landscape calibration, if you later use rotation 1: `{ 391, 3491, 266, 3505, 7 }`
 
-The sketch holds GPIO 12 high so a mounted SD card stays off the shared bus during this test. Firmware for this hardware is Marauder's `_old_hardware.bin` (OG / v4), not a v6 binary.
+The game (and the bring-up test) hold GPIO 12 high so a mounted SD card stays off the shared bus. Firmware for this hardware is Marauder's `_old_hardware.bin` (OG / v4), not a v6 binary.
 
 ## Back up Marauder before flashing anything else
 
-The board is a typical 4 MB WROOM-32 (confirm with Device Info or `esptool.py flash_id` if unsure). With the CP2102 USB-C port connected:
+The board is a typical 4 MB WROOM-32 (confirm with Device Info or `esptool flash-id` if unsure). With the CP2102 USB-C port connected:
 
 ```bash
 # macOS: often /dev/cu.SLAB_USBtoUART or /dev/cu.usbserial-*
 # Linux: often /dev/ttyUSB0    Windows: COMx
-pip3 install esptool
-esptool.py --chip esp32 --port PORT --baud 115200 read_flash 0 0x400000 marauder_v4_backup.bin
+brew install esptool   # or: pip3 install esptool (older versions call it esptool.py)
+esptool --chip esp32 --port PORT --baud 115200 read-flash 0 0x400000 marauder_v4_backup.bin
 ```
 
 Hold BOOT if the chip does not enter download mode. Keep that 4 MB file somewhere safe.
@@ -82,7 +125,7 @@ Hold BOOT if the chip does not enter download mode. Keep that 4 MB file somewher
 Restore the raw backup:
 
 ```bash
-esptool.py --chip esp32 --port PORT --baud 460800 write_flash --flash_size 4MB 0x0 marauder_v4_backup.bin
+esptool --chip esp32 --port PORT --baud 460800 write-flash --flash-size 4MB 0x0 marauder_v4_backup.bin
 ```
 
 Or reinstall Marauder from the [web installer](https://justcallmekoko.github.io/MarauderInstaller/):
